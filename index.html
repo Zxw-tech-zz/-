@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>圆弧尺寸动态计算器</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            padding: 30px;
+            max-width: 600px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            font-size: 24px;
+            margin-top: 0;
+        }
+        .input-group {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        .input-field {
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        input {
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            width: 120px;
+            text-align: center;
+        }
+        input:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
+        }
+        .results {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 16px;
+            color: #2c3e50;
+        }
+        .results span {
+            font-weight: bold;
+            color: #e74c3c;
+        }
+        svg {
+            width: 100%;
+            height: auto;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            background-color: #fafafa;
+        }
+        text {
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .error {
+            color: red;
+            text-align: center;
+            display: none;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>圆弧尺寸动态计算器</h1>
+    
+    <div class="input-group">
+        <div class="input-field">
+            <label for="input-c">总跨度 (c)</label>
+            <input type="number" id="input-c" value="470" min="1" step="any">
+        </div>
+        <div class="input-field">
+            <label for="input-h">圆弧高度 (h)</label>
+            <input type="number" id="input-h" value="45" min="1" step="any">
+        </div>
+    </div>
+
+    <div id="error-msg" class="error">请输入有效的正数！</div>
+
+    <div class="results">
+        计算结果：半径 r = <span id="res-r">0</span> &nbsp; | &nbsp; r - h = <span id="res-rh">0</span>
+    </div>
+
+    <svg id="arc-svg" viewBox="0 0 500 400" xmlns="http://www.w3.org/2000/svg">
+        <!-- 动态生成的图形将放在这里 -->
+    </svg>
+</div>
+
+<script>
+    const inputC = document.getElementById('input-c');
+    const inputH = document.getElementById('input-h');
+    const resR = document.getElementById('res-r');
+    const resRH = document.getElementById('res-rh');
+    const svg = document.getElementById('arc-svg');
+    const errorMsg = document.getElementById('error-msg');
+
+    function draw() {
+        const c = parseFloat(inputC.value);
+        const h = parseFloat(inputH.value);
+
+        if (isNaN(c) || isNaN(h) || c <= 0 || h <= 0) {
+            errorMsg.style.display = 'block';
+            svg.innerHTML = '';
+            return;
+        }
+        errorMsg.style.display = 'none';
+
+        // 核心数学计算: r = ((c/2)^2 + h^2) / 2h
+        const r = (Math.pow(c / 2, 2) + Math.pow(h, 2)) / (2 * h);
+        const r_minus_h = r - h;
+
+        resR.textContent = r.toFixed(2);
+        resRH.textContent = r_minus_h.toFixed(2);
+
+        // 绘图比例缩放逻辑：将弦长固定在 SVG 的 400 像素宽度 (X: 50 到 450)
+        const svgWidth = 500;
+        const chordDrawWidth = 400;
+        const scale = chordDrawWidth / c;
+        
+        const scaledH = h * scale;
+        const scaledR = r * scale;
+        const scaledRMinusH = r_minus_h * scale;
+
+        // 基础坐标
+        const startX = 50;
+        const endX = 450;
+        const midX = 250;
+        const chordY = 150; // 弦所在的Y坐标
+        const topY = chordY - scaledH; // 圆弧最高点Y坐标
+        const centerY = chordY + scaledRMinusH; // 圆心Y坐标
+
+        // 判断是否为优弧（高度大于半径时）
+        const largeArcFlag = h > r ? 1 : 0;
+
+        // 动态生成 SVG 内容
+        svg.innerHTML = `
+            <!-- 圆弧 -->
+            <path d="M ${startX} ${chordY} A ${scaledR} ${scaledR} 0 ${largeArcFlag} 1 ${endX} ${chordY}" fill="#f8f9fa" stroke="#2c3e50" stroke-width="4" />
+            
+            <!-- 弦长底线 -->
+            <line x1="${startX}" y1="${chordY}" x2="${endX}" y2="${chordY}" stroke="#2c3e50" stroke-width="3" />
+            
+            <!-- c/2 线段 (右半边) -->
+            <line x1="${midX}" y1="${chordY}" x2="${endX}" y2="${chordY}" stroke="#9b59b6" stroke-width="4" />
+            
+            <!-- h 线段 (完美连接顶部和底线) -->
+            <line x1="${midX}" y1="${chordY}" x2="${midX}" y2="${topY}" stroke="#e74c3c" stroke-width="3" />
+            
+            <!-- r-h 虚线 -->
+            <line x1="${midX}" y1="${chordY}" x2="${midX}" y2="${centerY}" stroke="#2ecc71" stroke-width="3" stroke-dasharray="6,6" />
+            
+            <!-- r 虚线 (连接圆心和右侧端点) -->
+            <line x1="${midX}" y1="${centerY}" x2="${endX}" y2="${chordY}" stroke="#3498db" stroke-width="3" stroke-dasharray="6,6" />
+            
+            <!-- 直角符号 -->
+            <polyline points="${midX},${chordY+10} ${midX+10},${chordY+10} ${midX+10},${chordY}" fill="none" stroke="#2c3e50" stroke-width="2" />
+            
+            <!-- 圆心点 -->
+            <circle cx="${midX}" cy="${centerY}" r="5" fill="#2c3e50" />
+            <text x="${midX - 20}" y="${centerY + 25}" fill="#2c3e50">圆心 O</text>
+            
+            <!-- 文本标注 -->
+            <text x="${midX - 10}" y="${chordY - scaledH/2 + 5}" fill="#e74c3c" text-anchor="end">h = ${h}</text>
+            <text x="${midX + 100}" y="${chordY - 10}" fill="#9b59b6" text-anchor="middle">c/2 = ${c/2}</text>
+            
+            <text x="${startX + 10}" y="${chordY + 25}" fill="#2c3e50">总跨度 c = ${c}</text>
+            <text x="${midX - 10}" y="${chordY + scaledRMinusH/2}" fill="#2ecc71" text-anchor="end">r - h = ${r_minus_h.toFixed(1)}</text>
+            
+            <!-- r 的文本位置计算 (取中点) -->
+            <text x="${midX + 100}" y="${chordY + scaledRMinusH/2 + 20}" fill="#3498db">r = ${r.toFixed(1)}</text>
+        `;
+
+        // 如果圆心超出了画布底部，动态调整 viewBox 以确保圆心可见
+        const bottomEdge = centerY + 40;
+        const topEdge = topY - 20;
+        const requiredHeight = bottomEdge - topEdge;
+        const requiredY = topEdge;
+        
+        // 平滑过渡 viewBox
+        svg.setAttribute('viewBox', `0 ${requiredY} 500 ${requiredHeight}`);
+    }
+
+    // 监听输入变化，实时重绘
+    inputC.addEventListener('input', draw);
+    inputH.addEventListener('input', draw);
+
+    // 初始绘制
+    draw();
+</script>
+
+</body>
+</html>
